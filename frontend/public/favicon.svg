@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 420">
+  <defs>
+    <clipPath id="leaf-body">
+      <path d="M2617.36 686.648s-158.23 9.411-243.89-48.324c-82.34-60.57-79.81-187.898-79.81-187.898s141.12-35.024 219.91 26.711c82.34 60.64 103.79 209.511 103.79 209.511z" clip-rule="evenodd" />
+    </clipPath>
+    <linearGradient id="leaf-grad-1" gradientTransform="matrix(10 0 0 10 -910 -4030)" gradientUnits="userSpaceOnUse" x1="310.62" y1="443.294" x2="346.942" y2="467.307">
+      <stop offset="0" stop-color="#ff0" />
+      <stop offset="1" stop-color="#37c737" />
+    </linearGradient>
+    <clipPath id="leaf-stem">
+      <path d="M2529.59 608.066c-72.79-77.742-206.77-149.246-261.17-182.734l-11.15 22.242c137.42 44.887 271.83 161.442 272.32 160.492z" clip-rule="evenodd" />
+    </clipPath>
+    <linearGradient id="leaf-grad-2" gradientTransform="matrix(10 0 0 10 -910 -4030)" gradientUnits="userSpaceOnUse" x1="310.293" y1="440.291" x2="346.897" y2="467.47">
+      <stop offset="0" stop-color="#ff0" />
+      <stop offset="1" stop-color="#37c737" />
+    </linearGradient>
+  </defs>
+  <g transform="translate(-2228 765) scale(1 -1)">
+    <g clip-path="url(#leaf-body)">
+      <path d="M2617.36 686.648s-158.23 9.411-243.89-48.324c-82.34-60.57-79.81-187.898-79.81-187.898s141.12-35.024 219.91 26.711c82.34 60.64 103.79 209.511 103.79 209.511" fill="url(#leaf-grad-1)" />
+    </g>
+    <g clip-path="url(#leaf-stem)">
+      <path d="M2529.59 608.066c-72.79-77.742-206.77-149.246-261.17-182.734l-11.15 22.242c137.42 44.887 271.83 161.442 272.32 160.492" fill="url(#leaf-grad-2)" />
+    </g>
+  </g>
+</svg>

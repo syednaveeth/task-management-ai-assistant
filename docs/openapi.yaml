@@ -1,0 +1,369 @@
+openapi: 3.0.3
+info:
+  title: Task Management System with AI Assistant API
+  version: 1.0.0
+  description: REST API for managing tasks, live dashboard aggregations, and human-in-the-loop AI features.
+servers:
+  - url: http://localhost:8080
+paths:
+  /api/health:
+    get:
+      summary: Service health check
+      responses:
+        "200":
+          description: Health status including database and AI configuration mode
+  /api/dashboard:
+    get:
+      summary: Get live task dashboard aggregations
+      responses:
+        "200":
+          description: Aggregated task metrics from PostgreSQL
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardStats"
+  /api/users:
+    get:
+      summary: List assignable users from the users table
+      responses:
+        "200":
+          description: List of users ordered by name
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/User" }
+    post:
+      summary: Create a new assignable user
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateUserInput"
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        "409": { description: User with the same email already exists }
+        "422": { description: Validation error }
+  /api/tasks:
+    get:
+      summary: List tasks with search, filtering, sorting, and pagination
+      parameters:
+        - in: query
+          name: search
+          schema: { type: string }
+        - in: query
+          name: status
+          schema: { type: string, enum: [Open, In Progress, Completed] }
+        - in: query
+          name: priority
+          schema: { type: string, enum: [Low, Medium, High, Critical] }
+        - in: query
+          name: assigned_to
+          schema: { type: string }
+        - in: query
+          name: overdue
+          schema: { type: boolean }
+        - in: query
+          name: sort_by
+          schema: { type: string, enum: [created_at, due_date, urgency], default: created_at }
+        - in: query
+          name: sort_order
+          schema: { type: string, enum: [asc, desc], default: desc }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: page_size
+          schema: { type: integer, minimum: 1, maximum: 100, default: 10 }
+      responses:
+        "200":
+          description: Paginated tasks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaskListResult"
+    post:
+      summary: Create a new task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTaskInput"
+      responses:
+        "201":
+          description: Task created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "400": { description: Malformed JSON or unknown fields }
+        "409": { description: Duplicate active task with same title and assignee }
+        "422": { description: Validation error }
+  /api/tasks/{id}:
+    parameters:
+      - in: path
+        name: id
+        required: true
+        schema: { type: string, format: uuid }
+    get:
+      summary: Get task details by ID
+      responses:
+        "200":
+          description: Task details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "404": { description: Task not found }
+    put:
+      summary: Update task details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateTaskInput"
+      responses:
+        "200":
+          description: Updated task
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+        "404": { description: Task not found }
+        "422": { description: Validation error }
+    delete:
+      summary: Delete a task
+      responses:
+        "204": { description: Deleted }
+        "404": { description: Task not found }
+  /api/tasks/{id}/status:
+    patch:
+      summary: Update task status
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [Open, In Progress, Completed]
+      responses:
+        "200":
+          description: Task with updated status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+  /api/tasks/{id}/assign:
+    patch:
+      summary: Assign task to a user
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [assigned_to]
+              properties:
+                assigned_to:
+                  type: string
+      responses:
+        "200":
+          description: Task with updated assignee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Task"
+  /api/ai/suggest:
+    post:
+      summary: Generate AI classification, priority, complexity, and effort suggestions (non-persisted)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string }
+                description: { type: string }
+      responses:
+        "200":
+          description: Structured AI or fallback suggestions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AISuggestResponse"
+  /api/tasks/{id}/ai-summary:
+    post:
+      summary: Generate structured 4-part AI summary for an existing task
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        "200":
+          description: Task summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AISummaryResponse"
+        "404": { description: Task not found }
+  /api/ai/search:
+    post:
+      summary: Translate natural language query into validated task filters and return matching DB records
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [query]
+              properties:
+                query: { type: string }
+      responses:
+        "200":
+          description: Interpreted filters and real PostgreSQL tasks
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AINLSearchResponse"
+
+components:
+  schemas:
+    User:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        email: { type: string }
+        role: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CreateUserInput:
+      type: object
+      required: [name, email]
+      properties:
+        name: { type: string, maxLength: 100 }
+        email: { type: string, format: email, maxLength: 255 }
+        role: { type: string, maxLength: 50, default: Member }
+    Task:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        description: { type: string }
+        assigned_user_id: { type: string, format: uuid, nullable: true }
+        assigned_to: { type: string }
+        priority: { type: string, enum: [Low, Medium, High, Critical] }
+        status: { type: string, enum: [Open, In Progress, Completed] }
+        due_date: { type: string, format: date, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    CreateTaskInput:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, maxLength: 200 }
+        description: { type: string }
+        assigned_user_id: { type: string, format: uuid, nullable: true }
+        assigned_to: { type: string }
+        priority: { type: string, enum: [Low, Medium, High, Critical], default: Medium }
+        status: { type: string, enum: [Open, In Progress, Completed], default: Open }
+        due_date: { type: string, format: date, nullable: true }
+    UpdateTaskInput:
+      type: object
+      required: [title, priority, status]
+      properties:
+        title: { type: string, maxLength: 200 }
+        description: { type: string }
+        assigned_user_id: { type: string, format: uuid, nullable: true }
+        assigned_to: { type: string }
+        priority: { type: string, enum: [Low, Medium, High, Critical] }
+        status: { type: string, enum: [Open, In Progress, Completed] }
+        due_date: { type: string, format: date, nullable: true }
+    TaskListResult:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Task" }
+        page: { type: integer }
+        page_size: { type: integer }
+        total_items: { type: integer }
+        total_pages: { type: integer }
+    DashboardStats:
+      type: object
+      properties:
+        total_tasks: { type: integer }
+        open_tasks: { type: integer }
+        in_progress_tasks: { type: integer }
+        completed_tasks: { type: integer }
+        overdue_tasks: { type: integer }
+        by_priority:
+          type: object
+          additionalProperties: { type: integer }
+    AISuggestResponse:
+      type: object
+      properties:
+        category: { type: string }
+        priority: { type: string, enum: [Low, Medium, High, Critical] }
+        complexity: { type: string, enum: [Low, Medium, High] }
+        suggested_effort: { type: string }
+        suggested_due_days: { type: integer }
+        suggested_due_date: { type: string, format: date }
+        reason: { type: string }
+        provider: { type: string }
+        fallback: { type: boolean }
+        warning: { type: string }
+    AISummaryResponse:
+      type: object
+      properties:
+        task_id: { type: string, format: uuid }
+        what_needs_to_be_done: { type: string }
+        why_it_is_required: { type: string }
+        important_activities:
+          type: array
+          items: { type: string }
+        expected_outcome: { type: string }
+        provider: { type: string }
+        fallback: { type: boolean }
+        warning: { type: string }
+    AINLSearchResponse:
+      type: object
+      properties:
+        query: { type: string }
+        interpreted_filters: { type: object }
+        explanation: { type: string }
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Task" }
+        total_items: { type: integer }
+        provider: { type: string }
+        fallback: { type: boolean }
+        warning: { type: string }
